@@ -1,4 +1,11 @@
+from datetime import date, timedelta
+
 import pytest
+
+# relative to today, not fixed dates: an invoice is due 7 days before its event,
+# so a fixed event date turns every invoice "overdue" once that day has passed
+EVENT_DATE = f"{date.today() + timedelta(days=60)}T19:00:00"
+MOVED_EVENT_DATE = f"{date.today() + timedelta(days=70)}T19:00:00"
 
 
 def _subproject_body(project_id):
@@ -7,7 +14,7 @@ def _subproject_body(project_id):
         "projectAssociatedTo": project_id,
         "cuisine": ["South Indian"],
         "religion": "Hindu",
-        "subprojectDate": "2026-12-01T19:00:00",
+        "subprojectDate": EVENT_DATE,
         "guestCount": 50,
         "subprojectType": "Buffet",
         "subprojectVenue": "Hotel",
@@ -486,7 +493,7 @@ def test_rescheduling_keeps_next_due_date_of_accepted_invoices(
 
     resp = client.patch(
         f"/subprojects/{subproject['subprojectId']}",
-        json={"subprojectDate": "2026-12-11T19:00:00"},
+        json={"subprojectDate": MOVED_EVENT_DATE},
         headers=vendor_auth_headers,
     )
     assert resp.status_code == 200, resp.text
@@ -500,7 +507,7 @@ def test_rescheduling_subproject_without_invoices_creates_no_billing_info(
     subproject = _create_subproject(client, test_project["projectId"], vendor_auth_headers)
     resp = client.patch(
         f"/subprojects/{subproject['subprojectId']}",
-        json={"subprojectDate": "2026-12-11T19:00:00"},
+        json={"subprojectDate": MOVED_EVENT_DATE},
         headers=vendor_auth_headers,
     )
     assert resp.status_code == 200, resp.text

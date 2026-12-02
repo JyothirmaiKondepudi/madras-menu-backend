@@ -1,4 +1,10 @@
+from datetime import date, timedelta
+
 import pytest
+
+# relative to today, not fixed dates: an invoice is due 7 days before its event,
+# so a fixed event date turns every invoice "overdue" once that day has passed
+EVENT_DATE = f"{date.today() + timedelta(days=60)}T19:00:00"
 
 
 def _subproject_body(project_id):
@@ -7,7 +13,7 @@ def _subproject_body(project_id):
         "projectAssociatedTo": project_id,
         "cuisine": ["South Indian"],
         "religion": "Hindu",
-        "subprojectDate": "2026-12-01T19:00:00",
+        "subprojectDate": EVENT_DATE,
         "guestCount": 50,
         "subprojectType": "Buffet",
         "subprojectVenue": "Hotel",

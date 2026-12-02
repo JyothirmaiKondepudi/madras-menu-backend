@@ -27,6 +27,7 @@ from routes.billing_history import router as billing_history_router
 from routes.billing_info import router as billing_info_router
 from routes.organizations import router as org_router
 from routes.catalog import router as catalog_router
+from routes.internal import router as internal_router
 from services.api_log_activity import record_api_log
 from hierarchy.mutations import HierarchyError
 from database import engine, get_db
@@ -67,6 +68,8 @@ for router in (
 ):
     api.include_router(router)
 app.include_router(api)
+# for the admin service only, with its API key (routes/internal.py)
+app.include_router(internal_router)
 
 # --- API activity logging ---------------------------------------------------
 # One api_logs row per request, including 401/422/404s and unhandled 500s.

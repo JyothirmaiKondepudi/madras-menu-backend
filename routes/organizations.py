@@ -25,6 +25,7 @@ from auth.dependencies import (
     ensure_own_or_permission,
     get_current_user,
     require_permission,
+    user_has_permission,
 )
 
 router = APIRouter()
@@ -107,6 +108,12 @@ def update_org_info(
         db,
         "cannot update another org's profile",
     )
+    if "orgDisabled" in updated_org.model_fields_set and not user_has_permission(
+        current_user, "org:disable", db
+    ):
+        raise HTTPException(
+            status_code=403, detail="missing required permission: org:disable"
+        )
     updated_org_info = update_org_info_by_id(org_id, updated_org, db)
     if updated_org_info is None:
         raise HTTPException(

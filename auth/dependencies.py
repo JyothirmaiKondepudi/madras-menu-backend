@@ -7,6 +7,7 @@ from database import get_db
 from uuid import UUID
 from models import User, Project, Subproject, Invoice
 from auth.security import decode_access_token
+from auth.service import org_is_disabled
 # re-exported: routes import these from here
 from auth.access import (  # noqa: F401
     ensure_own_or_permission,
@@ -41,6 +42,10 @@ def get_current_user(
         raise _UNAUTHORIZED
     if user.userDisabled:
         raise HTTPException(status_code=401, detail="User disabled")
+    # checked on every request, so disabling an org also ends logins already
+    # handed out, not just new ones
+    if org_is_disabled(user, db):
+        raise HTTPException(status_code=401, detail="Organization disabled")
     request.state.user_id = user.userId
     request.state.org_id = user.userOrg
     # read by response schemas that depend on the viewer (see auth/viewer.py)

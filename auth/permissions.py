@@ -42,6 +42,7 @@ PERMISSIONS = [
     ("org:create", "create a new org"),
     ("org:update", "edit org account"),
     ("org:delete", "delete org account"),
+    ("org:disable", "Disable or re-enable an org; its users are locked out while it is disabled"),
     ("rate_card:manage", "Read or write the organization's rate card of services"),
     ("equipment:manage", "Read or write the organization's equipment list"),
 ]
@@ -61,6 +62,9 @@ _VENDOR_EXCLUDED_PERMISSIONS = {
     "org:create",
     "org:delete",
     "org:list",
+    # a vendor turning this on would lock their whole org out with no way back;
+    # disabling is for platform admins (later: the admin service's internal API)
+    "org:disable",
 }
 ROLE_PERMISSIONS = {
     "vendor": [

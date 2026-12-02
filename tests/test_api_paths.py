@@ -1,13 +1,15 @@
 """BE-27: every API route is under /api/v1; only the health checks are at the
-root. Actions (accept, reject, read, seen, disable, enable, void, ...) are
+root, and the internal API for the admin service is under /internal/v1. Actions (accept, reject, read, seen, disable, enable, void, ...) are
 POST."""
 from main import API_PREFIX, app
 
 ROOT_PATHS = {"/", "/db/health"}
+INTERNAL_PREFIX = "/internal/v1/"
 
 
 def test_every_api_route_is_under_the_version_prefix():
-    outside = [p for p in app.openapi()["paths"] if p not in ROOT_PATHS and not p.startswith(API_PREFIX + "/")]
+    outside = [p for p in app.openapi()["paths"]
+               if p not in ROOT_PATHS and not p.startswith((API_PREFIX + "/", INTERNAL_PREFIX))]
     assert not outside, f"routes outside {API_PREFIX}: {outside}"
 
 

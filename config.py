@@ -28,6 +28,9 @@ class Settings(BaseModel):
     # comma-separated in the environment
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]
     OLLAMA_BASE_URL: str = "http://localhost:11434"
+    # the key the admin service sends to the internal API (/internal/v1);
+    # generate one with: openssl rand -hex 32. Unset: the internal API answers 503.
+    INTERNAL_API_KEY: str | None = Field(default=None, min_length=32)
 
     @field_validator("DATABASE_URL")
     @classmethod

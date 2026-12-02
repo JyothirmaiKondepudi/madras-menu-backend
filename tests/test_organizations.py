@@ -101,11 +101,11 @@ def test_update_own_organization(client, engine, vendor_auth_headers, test_vendo
     _join_org(engine, test_vendor_login["userId"], org["orgId"])
 
     resp = client.patch(
-        f"/organizations/{org['orgId']}", json={"orgName": "Renamed", "orgDisabled": True}, headers=vendor_auth_headers
+        f"/organizations/{org['orgId']}", json={"orgName": "Renamed"}, headers=vendor_auth_headers
     )
     assert resp.status_code == 200, resp.text
     assert resp.json()["orgName"] == "Renamed"
-    assert resp.json()["orgDisabled"] is True
+    assert resp.json()["orgDisabled"] is False
     assert resp.json()["orgEmail"] == org["orgEmail"]
 
     # read back in a new request: the PATCH response alone would look right
