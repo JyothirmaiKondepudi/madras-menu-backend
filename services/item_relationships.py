@@ -5,51 +5,46 @@ from sqlalchemy.orm import Session
 from hierarchy.mutations import insert_edge, update_edge, delete_edge, delete_node
 
 
-def get_all_item_relationships(db: Session):
-    return db.execute(select(ItemRelationship)).scalars().all()
+def item_relationships_query(org_id):
+    return select(ItemRelationship).where(ItemRelationship.orgId == org_id)
 
-def get_item_relationship_by_child_id(child_id, db: Session, relationship_type="parent_of"):
+
+def get_item_relationship_by_child_id(child_id, org_id, db: Session, relationship_type="parent_of"):
     return db.execute(
         select(ItemRelationship).where(
+            ItemRelationship.orgId == org_id,
             ItemRelationship.fromItemId == child_id,
             ItemRelationship.relationshipType == relationship_type,
         )
     ).scalars().first()
 
-def add_new_item_relationship(new_edge, db: Session):
-    cur = db.connection().connection.cursor()
-    edge_id = insert_edge(
-        cur,
+def add_new_item_relationship(new_edge, org_id, db: Session):
+    return insert_edge(
+        db,
+        org_id,
         child_id=new_edge.childId,
         parent_id=new_edge.parentId,
         relationship_type=new_edge.relationshipType,
         confidence=new_edge.confidence,
         reason=new_edge.reason,
     )
-    db.commit()
-    return db.get(ItemRelationship, edge_id)
 
-def update_item_relationship_by_child_id(child_id, updates, db: Session):
-    cur = db.connection().connection.cursor()
-    edge_id = update_edge(
-        cur,
+
+def update_item_relationship_by_child_id(child_id, org_id, updates, db: Session):
+    return update_edge(
+        db,
+        org_id,
         child_id=child_id,
         new_parent_id=updates.newParentId,
         relationship_type=updates.relationshipType,
         confidence=updates.confidence,
         reason=updates.reason,
     )
-    db.commit()
-    return db.get(ItemRelationship, edge_id)
 
-def delete_item_relationship_by_child_id(child_id, db: Session, relationship_type="parent_of"):
-    cur = db.connection().connection.cursor()
-    deleted = delete_edge(cur, child_id, relationship_type)
-    db.commit()
-    return deleted
 
-def delete_node_from_hierarchy(item_id, db: Session, relationship_type="parent_of"):
-    cur = db.connection().connection.cursor()
-    result = delete_node(cur, item_id, relationship_type)
-    db.commit()
-    return result
+def delete_item_relationship_by_child_id(child_id, org_id, db: Session, relationship_type="parent_of"):
+    return delete_edge(db, org_id, child_id, relationship_type)
+
+
+def delete_node_from_hierarchy(item_id, org_id, db: Session, relationship_type="parent_of"):
+    return delete_node(db, org_id, item_id, relationship_type)
