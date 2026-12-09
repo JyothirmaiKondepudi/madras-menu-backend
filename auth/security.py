@@ -43,20 +43,27 @@ def create_access_token(
     expires_minutes: int | None = None,
     org_id: UUID | None = None,
     role: str | None = None,
+    mfa: bool = False,
+    claims: dict | None = None,
 ) -> str:
-    """`org` and `role` are added for the menu engine (madras-menu-engine),
-    which checks the same tokens but has its own database, so it can't look
-    the user up: it trusts these two until the token expires. This backend
-    still reads only `sub` and re-fetches the user on every request."""
+    """Other services check these same tokens but have their own databases, so
+    the token carries who the caller is: `claims` (see auth/tokens.py and
+    plate/deploy/service-contract.md: org, role, email, perms), or just
+    `org_id` and `role`. `mfa=True` marks a token issued after a second
+    factor. `sub`, `exp` and `mfa` can't be overridden by `claims`. This
+    backend still reads only `sub` and re-fetches the user on every request."""
     settings = get_settings()
     expire = datetime.now(timezone.utc) + timedelta(
         minutes=expires_minutes if expires_minutes is not None else settings.JWT_EXPIRE_MINUTES
     )
-    payload = {"sub": str(user_id), "exp": expire}
+    payload = {**(claims or {}), "sub": str(user_id), "exp": expire}
+    payload.pop("mfa", None)
     if org_id is not None:
         payload["org"] = str(org_id)
     if role is not None:
         payload["role"] = role
+    if mfa:
+        payload["mfa"] = True
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 

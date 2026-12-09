@@ -1,10 +1,9 @@
 from decimal import Decimal, ROUND_HALF_UP
 
-from models import Invoice, Project, User, Subproject
+from models import Invoice, Project, Subproject
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 from schemas.invoice import InvoiceUpdate
-from services.invoice_pdf import generate_invoice_pdf
 from services.notifications import create_notification
 from services.account_activity import record_activity
 from services.timezones import to_instant
@@ -80,13 +79,6 @@ def compute_invoice_amount(total_amount, deposit_percentage) -> Decimal:
     e.g. 33.33% of 1000 is 333.30, not 333.29999..."""
     amount = Decimal(str(total_amount)) * Decimal(str(deposit_percentage)) / 100
     return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-
-def regenerate_pdf(invoice: Invoice, db: Session) -> None:
-    """The stored PDF always reflects the invoice's current data — called
-    after every create AND every update, not just once at creation."""
-    assigned_user = db.get(User, invoice.invoiceAssignedTo)
-    generate_invoice_pdf(invoice, assigned_user)
 
 
 def add_new_invoice(new_invoice, db: Session, actor_id=None):

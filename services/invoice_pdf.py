@@ -1,21 +1,15 @@
-"""Generates and stores a PDF for an invoice. Called by services/invoices.py on
-every create and update, so the stored file always reflects current state."""
+"""Renders an invoice's PDF in memory. Nothing is stored: GET
+/invoices/{id}/pdf renders it on each download, so it always shows the
+invoice's current data and works on any instance (container disks are
+temporary and not shared). Once the client accepts, the business and client
+details are frozen snapshots, so re-rendering gives the same document."""
 
-import os
-from pathlib import Path
+from io import BytesIO
 
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
 
 from models import Invoice, User
-
-INVOICE_PDF_DIR = Path(
-    os.environ.get("INVOICE_PDF_DIR", Path(__file__).resolve().parent.parent / "storage" / "invoices")
-)
-
-
-def invoice_pdf_path(invoice_id) -> Path:
-    return INVOICE_PDF_DIR / f"{invoice_id}.pdf"
 
 
 def _plain(value) -> str:
@@ -81,11 +75,11 @@ def _invoice_lines(invoice: Invoice, assigned_user: User) -> list[tuple[str, str
     return out
 
 
-def generate_invoice_pdf(invoice: Invoice, assigned_user: User) -> Path:
-    INVOICE_PDF_DIR.mkdir(parents=True, exist_ok=True)
-    path = invoice_pdf_path(invoice.invoiceId)
-
-    c = canvas.Canvas(str(path), pagesize=letter)
+def render_invoice_pdf(invoice: Invoice, assigned_user: User) -> bytes:
+    buffer = BytesIO()
+    # invariant: no creation timestamp or random document ID, so the same
+    # invoice data always renders to the same bytes
+    c = canvas.Canvas(buffer, pagesize=letter, invariant=1)
     width, height = letter
     fonts = {"title": ("Helvetica-Bold", 18, 26), "bold": ("Helvetica-Bold", 11, 18),
              "text": ("Helvetica", 11, 16), "small": ("Helvetica", 9, 13), "gap": ("Helvetica", 9, 10)}
@@ -100,4 +94,4 @@ def generate_invoice_pdf(invoice: Invoice, assigned_user: User) -> Path:
         y -= step
 
     c.save()
-    return path
+    return buffer.getvalue()

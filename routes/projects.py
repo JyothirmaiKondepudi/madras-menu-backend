@@ -1,5 +1,3 @@
-import logging
-
 from sqlalchemy.orm import Session
 from services.projects import (
     add_new_Project,
@@ -20,7 +18,6 @@ from schemas.project import FollowUpCreate, ProjectOut, ProjectCreate, ProjectUp
 from schemas.project_creation import NewProject
 from schemas.project_includes import ProjectWithIncludesOut
 from services.invoice_document import InvoiceDocumentError
-from services.invoices import regenerate_pdf
 from services.project_creation import ProjectCreationError, create_full_project
 from schemas.timeline import TimelineEntryOut
 from services.project_includes import INCLUDES, parse_includes, with_includes
@@ -42,7 +39,6 @@ from uuid import UUID
 from services.listing import Listing, Page, paginate
 
 router = APIRouter()
-logger = logging.getLogger("uvicorn.error")
 
 
 PROJECT_SORTS = {
@@ -350,13 +346,6 @@ def create_project_with_details(
         raise HTTPException(status_code=422, detail=f"invoice: {exc}")
     db.commit()
 
-    if invoice is not None:
-        # after the commit, like POST /invoices: a failed PDF doesn't undo
-        # the project, and the download route regenerates it
-        try:
-            regenerate_pdf(invoice, db)
-        except Exception:
-            logger.exception("PDF generation failed for invoice %s", invoice.invoiceId)
     [created] = with_includes(db, [project], {"subprojects", "invoices", "billing"}, current_user)
     return created
 

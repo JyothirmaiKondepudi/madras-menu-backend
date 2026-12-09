@@ -17,14 +17,13 @@ from .invoice import Invoice
 from .invoice_document import InvoiceLineItem, InvoiceNumberCounter
 from .subproject import Subproject
 from .tax_category import TaxCategory
-from .menu_item import MenuItem
-from .item_relationship import ItemRelationship
 from .permission import Permission, RolePermission
 from .notifications import Notification
 from .billing_history import BillingHistory
 from .billing_info import BillingInfo
 from .account_activity import AccountActivity
 from .organizations import Organization
+from .org_branding import OrgBranding
 from .catalog import Equipment, RateCardItem
 from .live_station import LiveStation
 from .api_logs import ApiLogs
@@ -33,8 +32,10 @@ from .pricing import (
     PricingTierAddition, PricingPolicy,
 )
 from .quote import Quote, QuoteLine, QuoteDish
+from .event_outbox import EventOutbox
 
 __all__ = [
+    "EventOutbox",
     "User",
     "Project",
     "user_projects",
@@ -43,8 +44,6 @@ __all__ = [
     "InvoiceNumberCounter",
     "Subproject",
     "TaxCategory",
-    "MenuItem",
-    "ItemRelationship",
     "Permission",
     "RolePermission",
     "Notification",
@@ -52,6 +51,7 @@ __all__ = [
     "BillingInfo",
     "AccountActivity",
     "Organization",
+    "OrgBranding",
     "RateCardItem",
     "Equipment",
     "LiveStation",

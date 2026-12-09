@@ -15,9 +15,21 @@ import uuid
 from typing import Sequence, Union
 
 from alembic import op
-import pgvector.sqlalchemy
+
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+
+class _Vector(sa.types.UserDefinedType):
+    # pgvector's column type, inline: the backend no longer depends on the pgvector package
+    cache_ok = True
+
+    def __init__(self, dim):
+        self.dim = dim
+
+    def get_col_spec(self, **kw):
+        return f"vector({self.dim})"
+
 
 from auth.permissions import PERMISSIONS, ROLE_PERMISSIONS
 
@@ -140,7 +152,7 @@ def upgrade() -> None:
     op.create_index('item_relationships_one_parent_per_child', 'item_relationships', ['from_item_id'], unique=True, postgresql_where=sa.text("relationship_type = 'parent_of'"))
     op.create_table('menu_item_embeddings',
     sa.Column('item_id', sa.String(), nullable=False),
-    sa.Column('embedding', pgvector.sqlalchemy.vector.VECTOR(dim=768), nullable=False),
+    sa.Column('embedding', _Vector(768), nullable=False),
     sa.Column('embedded_text', sa.String(), nullable=False),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['item_id'], ['menu_items.id'], ),

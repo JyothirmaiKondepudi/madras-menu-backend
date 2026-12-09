@@ -7,7 +7,10 @@
 # already calls for pgvector in the next phase (embeddings/RAG for menu
 # generation), and baking it in now avoids rebuilding this image and
 # reloading all local data a second time later.
-FROM pgvector/pgvector:pg16
+# Pinned (pgvector 0.8.7, Postgres 16, Debian bookworm): a floating tag moved to a newer
+# Debian with a different collation library, which makes text indexes on existing data
+# unreliable until rebuilt. Change this deliberately, and REINDEX after an OS change.
+FROM pgvector/pgvector:0.8.7-pg16-bookworm
 
 # Runs automatically, exactly once, the first time the container starts
 # with an empty data volume (this is how the official postgres image's
