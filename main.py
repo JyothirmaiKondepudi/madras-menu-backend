@@ -17,19 +17,20 @@ from routes.users import router as users_router
 from routes.projects import router as projects_router
 from routes.invoices import router as invoice_router
 from routes.subproject import router as subproject_router
-from routes.menu_items import router as menu_items_router
 from routes.tax_categories import router as tax_categories_router
-from routes.item_relationships import router as item_relationships_router
-from embeddings.routes import router as embeddings_router
 from auth.routes import router as auth_router
 from routes.notifications import router as notifications_router
 from routes.billing_history import router as billing_history_router
 from routes.billing_info import router as billing_info_router
 from routes.organizations import router as org_router
+from routes.branding import router as branding_router
 from routes.catalog import router as catalog_router
 from routes.internal import router as internal_router
+from routes.outbox import router as outbox_router
+import events.capture  # noqa: F401  registers the session hook that writes the event outbox
+from events.capture import has_pending
+from events.dispatch import dispatch_pending
 from services.api_log_activity import record_api_log
-from hierarchy.mutations import HierarchyError
 from database import engine, get_db
 from auth.viewer import reset_current_request, set_current_request
 from config import get_settings
@@ -52,14 +53,12 @@ API_PREFIX = "/api/v1"
 api = APIRouter(prefix=API_PREFIX)
 for router in (
     org_router,
+    branding_router,
     users_router,
     projects_router,
     invoice_router,
     subproject_router,
-    menu_items_router,
     tax_categories_router,
-    item_relationships_router,
-    embeddings_router,
     auth_router,
     notifications_router,
     billing_history_router,
@@ -70,6 +69,8 @@ for router in (
 app.include_router(api)
 # for the admin service only, with its API key (routes/internal.py)
 app.include_router(internal_router)
+# outside /api/v1: called by Cloud Scheduler directly, not through the shared domain
+app.include_router(outbox_router)
 
 # --- API activity logging ---------------------------------------------------
 # One api_logs row per request, including 401/422/404s and unhandled 500s.
@@ -142,6 +143,9 @@ async def log_api_activity(request: Request, call_next):
             error=error,
         ),
     )
+    # events written by this request go out once the response is sent (events/)
+    if has_pending():
+        _run_after_response(response, BackgroundTask(dispatch_pending))
     return response
 
 
@@ -162,7 +166,7 @@ CORS_ORIGINS = settings.CORS_ORIGINS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
     expose_headers=["X-Request-ID"],
     max_age=600,
@@ -172,12 +176,6 @@ app.add_middleware(
 # --- Global error handling --------------------------------------------------
 # One handler per error type, registered here so every route (including future
 # ones) gets consistent error responses without a try/except per route.
-
-
-@app.exception_handler(HierarchyError)
-def handle_hierarchy_error(request: Request, exc: HierarchyError):
-    # rejected mutation (cycle, self-parent, etc.) — not a bug, an invalid request
-    return JSONResponse(status_code=400, content={"detail": str(exc)})
 
 
 # Postgres error code -> (status, message). The raw error names tables,

@@ -1,0 +1,76 @@
+# Tests, then deploys the backend to Cloud Run (deploy/cloudrun.sh: build the
+# linux/amd64 image, push to Artifact Registry, run migrations as a Cloud Run
+# job, deploy the service).
+#
+# Runs on every push to main, and by hand (Actions > Deploy > Run workflow).
+# The deploy job runs in the GitHub environment "production"; set there:
+#   variables  PLATE_ENV         contents of plate/deploy/env/<env>.env (no secrets in it)
+#              GCP_WIF_PROVIDER  printed by plate/deploy/setup-gcp.sh
+#              GCP_DEPLOY_SA     printed by plate/deploy/setup-gcp.sh
+# No keys or passwords are stored in GitHub: sign-in is keyless (Workload
+# Identity Federation) and the service's secrets come from Secret Manager.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false   # never stop a deploy halfway (e.g. mid-migration)
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg16-bookworm
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: madras_menu_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg2://postgres:postgres@localhost:5432/madras_menu_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q tests
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write   # GitHub's OIDC token, exchanged for Google credentials
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - uses: docker/setup-buildx-action@v3
+      - name: Write the deploy settings
+        env:
+          PLATE_ENV: ${{ vars.PLATE_ENV }}
+        run: |
+          [ -n "$PLATE_ENV" ] || { echo "::error::Set the PLATE_ENV variable in the production environment"; exit 1; }
+          printf '%s\n' "$PLATE_ENV" > "$RUNNER_TEMP/plate.env"
+      - name: Deploy
+        run: deploy/cloudrun.sh --env "$RUNNER_TEMP/plate.env"

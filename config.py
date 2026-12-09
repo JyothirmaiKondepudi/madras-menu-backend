@@ -27,10 +27,21 @@ class Settings(BaseModel):
     JWT_EXPIRE_MINUTES: int = Field(default=720, gt=0)
     # comma-separated in the environment
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]
-    OLLAMA_BASE_URL: str = "http://localhost:11434"
     # the key the admin service sends to the internal API (/internal/v1);
     # generate one with: openssl rand -hex 32. Unset: the internal API answers 503.
     INTERNAL_API_KEY: str | None = Field(default=None, min_length=32)
+    # events to the menu engine (plate/deploy/service-contract.md, section 2):
+    # Pub/Sub first, a direct signed POST when it fails, an outbox either way
+    EVENTS_SECRET: str | None = Field(default=None, min_length=32)
+    PUBSUB_PROJECT: str | None = None
+    PUBSUB_TOPIC: str | None = None
+    ENGINE_EVENTS_URL: str | None = None
+    # who may call POST /internal/outbox/flush with a Google OIDC token (Cloud Scheduler)
+    OUTBOX_FLUSH_SA: str | None = None
+    OUTBOX_FLUSH_AUDIENCE: str | None = None
+    # the Firebase project whose ID tokens POST /auth/firebase-login accepts.
+    # Unset: that route answers 503 and only email + password login works.
+    FIREBASE_PROJECT_ID: str | None = None
 
     @field_validator("DATABASE_URL")
     @classmethod
@@ -49,10 +60,10 @@ class Settings(BaseModel):
                 raise ValueError(f"{origin!r} must start with http:// or https://")
         return value
 
-    @field_validator("OLLAMA_BASE_URL")
+    @field_validator("ENGINE_EVENTS_URL")
     @classmethod
-    def _http_url(cls, value: str) -> str:
-        if not value.startswith(("http://", "https://")):
+    def _http_url(cls, value: str | None) -> str | None:
+        if value is not None and not value.startswith(("http://", "https://")):
             raise ValueError("must start with http:// or https://")
         return value
 

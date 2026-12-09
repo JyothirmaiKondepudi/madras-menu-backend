@@ -172,24 +172,6 @@ def test_user_filters(client, test_user, test_vendor_login, vendor_auth_headers)
     assert test_user["userEmail"] in emails("disabled=false")
 
 
-def test_menu_item_filters(client, vendor_auth_headers):
-    def item(name, course, veg, active=True):
-        client.post("/menu-items", json={
-            "name": name, "course": course, "vegNonveg": veg, "priceWeight": "standard", "active": active,
-        }, headers=vendor_auth_headers)
-
-    item("Paneer Tikka", "appetizer", "veg")
-    item("Chicken 65", "appetizer", "nonveg")
-    item("Old Dal", "main", "veg", active=False)
-
-    def names(query):
-        return {m["name"] for m in client.get(f"/menu-items?{query}", headers=vendor_auth_headers).json()["items"]}
-
-    assert names("course=appetizer") == {"Paneer Tikka", "Chicken 65"}
-    assert names("vegNonveg=veg&active=true") == {"Paneer Tikka"}
-    assert names("search=tikka") == {"Paneer Tikka"}
-
-
 def test_billing_history_filter(client, test_user, test_project, vendor_auth_headers):
     invoice = _invoice(client, test_project["projectId"], test_user["userId"], vendor_auth_headers)
     client.post(f"/invoices/{invoice['invoiceId']}/accept", headers=vendor_auth_headers)

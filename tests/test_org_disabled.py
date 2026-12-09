@@ -29,7 +29,7 @@ def test_a_disabled_org_cannot_log_in(client, engine, test_vendor_login):
 def test_a_login_already_handed_out_stops_working(client, engine, test_vendor_login, vendor_auth_headers):
     assert client.get("/projects", headers=vendor_auth_headers).status_code == 200
     _set_disabled(engine, test_vendor_login["userOrg"], True)
-    for path in ("/projects", "/auth/me", "/menu-items"):
+    for path in ("/projects", "/auth/me", "/users"):
         resp = client.get(path, headers=vendor_auth_headers)
         assert resp.status_code == 401, path
         assert resp.json()["detail"] == "Organization disabled"

@@ -9,6 +9,12 @@ class LoginRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    # true when the token was issued after a second factor (Firebase multi-factor)
+    mfa: bool = False
+
+
+class FirebaseLoginRequest(BaseModel):
+    idToken: str = Field(min_length=20, max_length=8192)
 
 
 class ChangePasswordRequest(BaseModel):

@@ -4,9 +4,9 @@ pydantic==2.13.5
 sqlalchemy==2.1.1
 uvicorn==0.54.0
 alembic==1.20.0
-langchain-ollama==1.1.0
-pgvector==0.5.0   # SQLAlchemy Vector column type, for embeddings/model.py
 bcrypt==5.0.0   # auth/security.py password hashing — used directly, not via passlib (bcrypt>=4.1 breaks passlib's version-sniffing)
 pyjwt[crypto]==2.15.0   # auth/security.py JWT tokens — chosen over python-jose (simpler API, no algorithm-confusion CVE history)
 reportlab==5.0.1   # services/invoice_pdf.py — pure-Python PDF generation, no system-level deps (unlike weasyprint)
+python-multipart==0.0.20   # FastAPI's UploadFile/File(): the branding logo upload (routes/branding.py)
 tzdata==2026.5   # services/timezones.py: IANA timezone data for zoneinfo, independent of the base image
+google-cloud-pubsub==2.43.0   # events/: user and organization events to the menu engine

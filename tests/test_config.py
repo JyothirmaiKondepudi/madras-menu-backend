@@ -5,7 +5,7 @@ import pytest
 from config import ConfigError, database_pool_settings, database_url, load_settings
 
 GOOD_SECRET = "a" * 64
-SETTINGS = ["DATABASE_URL", "SECRET_KEY", "JWT_ALGORITHM", "JWT_EXPIRE_MINUTES", "CORS_ORIGINS", "OLLAMA_BASE_URL"]
+SETTINGS = ["DATABASE_URL", "SECRET_KEY", "JWT_ALGORITHM", "JWT_EXPIRE_MINUTES", "CORS_ORIGINS", "ENGINE_EVENTS_URL", "EVENTS_SECRET"]
 
 
 @pytest.fixture()
@@ -40,7 +40,8 @@ def test_cors_origins_are_split_on_commas(env):
     ("JWT_EXPIRE_MINUTES", "abc", "JWT_EXPIRE_MINUTES"),
     ("JWT_EXPIRE_MINUTES", "0", "JWT_EXPIRE_MINUTES"),
     ("CORS_ORIGINS", "localhost:3000", "CORS_ORIGINS"),
-    ("OLLAMA_BASE_URL", "localhost:11434", "OLLAMA_BASE_URL"),
+    ("ENGINE_EVENTS_URL", "engine:8100/internal/events", "ENGINE_EVENTS_URL"),
+    ("EVENTS_SECRET", "too-short", "EVENTS_SECRET"),
 ])
 def test_invalid_setting_is_rejected(env, name, value, expected):
     if value is None:

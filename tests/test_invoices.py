@@ -357,7 +357,7 @@ def test_invoice_with_payment_cannot_be_deleted(
     assert resp.status_code == 409
 
 
-def test_invoice_pdf_generated_and_downloadable(
+def test_invoice_pdf_downloadable(
     client, test_user, test_project, vendor_auth_headers
 ):
     created = client.post(
@@ -374,44 +374,26 @@ def test_invoice_pdf_generated_and_downloadable(
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/pdf"
     assert resp.content.startswith(b"%PDF")
-
-
-def _break_pdf_generation(monkeypatch):
-    def failing_generate(invoice, assigned_user):
-        raise OSError("disk full")
-
-    # regenerate_pdf looks the generator up in services.invoices
-    monkeypatch.setattr("services.invoices.generate_invoice_pdf", failing_generate)
-
-
-def test_invoice_is_created_even_if_pdf_fails(
-    client, test_user, test_project, vendor_auth_headers, monkeypatch
-):
-    # the PDF runs after the commit: a failure is logged, not a failed request,
-    # or the caller would retry and create the invoice twice
-    _break_pdf_generation(monkeypatch)
-    resp = client.post(
-        "/invoices",
-        json=_invoice_body(test_project["projectId"], test_user["userId"]),
-        headers=vendor_auth_headers,
+    assert (
+        resp.headers["content-disposition"]
+        == f'attachment; filename="invoice-{created['invoiceId']}.pdf"'
     )
-    assert resp.status_code == 200, resp.text
-
-    invoice_id = resp.json()["invoiceId"]
-    resp = client.get(f"/invoices/{invoice_id}", headers=vendor_auth_headers)
-    assert resp.status_code == 200
 
 
-def test_invoice_update_is_saved_even_if_pdf_fails(
-    client, test_user, test_project, vendor_auth_headers, monkeypatch
+def test_invoice_pdf_reflects_edits(
+    client, test_user, test_project, vendor_auth_headers
 ):
     created = client.post(
         "/invoices",
         json=_invoice_body(test_project["projectId"], test_user["userId"]),
         headers=vendor_auth_headers,
     ).json()
+    url = f"/invoices/{created['invoiceId']}/pdf"
+    before = client.get(url, headers=vendor_auth_headers)
+    assert before.status_code == 200, before.text
+    # rendered without timestamps, so unchanged data gives the same bytes
+    assert client.get(url, headers=vendor_auth_headers).content == before.content
 
-    _break_pdf_generation(monkeypatch)
     resp = client.patch(
         f"/invoices/{created['invoiceId']}",
         json={"totalAmount": "999.00"},
@@ -419,68 +401,64 @@ def test_invoice_update_is_saved_even_if_pdf_fails(
     )
     assert resp.status_code == 200, resp.text
 
-    resp = client.get(f"/invoices/{created['invoiceId']}", headers=vendor_auth_headers)
-    assert resp.json()["totalAmount"] == 999.00
+    after = client.get(url, headers=vendor_auth_headers)
+    assert after.status_code == 200, after.text
+    assert after.content.startswith(b"%PDF")
+    assert after.content != before.content
 
 
-def test_invoice_accept_is_saved_even_if_pdf_fails(
+def _break_pdf_generation(monkeypatch):
+    def failing_render(invoice, assigned_user):
+        raise RuntimeError("reportlab failed")
+
+    # the download route looks the renderer up in routes.invoices
+    monkeypatch.setattr("routes.invoices.render_invoice_pdf", failing_render)
+
+
+def test_invoice_create_and_update_dont_render_pdf(
     client, test_user, test_project, vendor_auth_headers, monkeypatch
 ):
-    created = client.post(
+    # PDFs are rendered only on download, so a broken renderer can't affect
+    # saving an invoice
+    _break_pdf_generation(monkeypatch)
+    resp = client.post(
         "/invoices",
         json=_invoice_body(test_project["projectId"], test_user["userId"]),
         headers=vendor_auth_headers,
-    ).json()
+    )
+    assert resp.status_code == 200, resp.text
+    invoice_id = resp.json()["invoiceId"]
 
-    _break_pdf_generation(monkeypatch)
-    resp = client.post(
-        f"/invoices/{created['invoiceId']}/accept", headers=vendor_auth_headers
+    resp = client.patch(
+        f"/invoices/{invoice_id}",
+        json={"totalAmount": "999.00"},
+        headers=vendor_auth_headers,
     )
     assert resp.status_code == 200, resp.text
 
-    resp = client.get(f"/invoices/{created['invoiceId']}", headers=vendor_auth_headers)
+    resp = client.post(f"/invoices/{invoice_id}/accept", headers=vendor_auth_headers)
+    assert resp.status_code == 200, resp.text
+
+    resp = client.get(f"/invoices/{invoice_id}", headers=vendor_auth_headers)
+    assert resp.json()["totalAmount"] == 999.00
     assert resp.json()["invoiceStatus"] == "Accepted"
 
 
-def test_missing_pdf_is_regenerated_on_download(
-    client, test_user, test_project, vendor_auth_headers
-):
-    from services.invoice_pdf import invoice_pdf_path
-
-    created = client.post(
-        "/invoices",
-        json=_invoice_body(test_project["projectId"], test_user["userId"]),
-        headers=vendor_auth_headers,
-    ).json()
-    # e.g. the PDF failed after the commit
-    invoice_pdf_path(created["invoiceId"]).unlink()
-
-    resp = client.get(
-        f"/invoices/{created['invoiceId']}/pdf", headers=vendor_auth_headers
-    )
-    assert resp.status_code == 200, resp.text
-    assert resp.content.startswith(b"%PDF")
-
-
-def test_download_returns_503_when_pdf_cannot_be_regenerated(
+def test_download_returns_503_when_pdf_cannot_be_rendered(
     client, test_user, test_project, vendor_auth_headers, monkeypatch
 ):
-    from services.invoice_pdf import invoice_pdf_path
-
     created = client.post(
         "/invoices",
         json=_invoice_body(test_project["projectId"], test_user["userId"]),
         headers=vendor_auth_headers,
     ).json()
-    invoice_pdf_path(created["invoiceId"]).unlink()
 
-    # unlike create/update, nothing was saved here: the PDF is what was
-    # asked for, so failing to produce it is the caller's error to see
     _break_pdf_generation(monkeypatch)
     resp = client.get(
         f"/invoices/{created['invoiceId']}/pdf", headers=vendor_auth_headers
     )
     assert resp.status_code == 503, resp.text
+    assert resp.json()["detail"] == "The invoice PDF couldn't be generated. Please try again."
 
 
 def test_invoice_pdf_requires_auth(

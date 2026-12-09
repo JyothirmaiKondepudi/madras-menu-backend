@@ -194,8 +194,9 @@ class PricingAdjustment(PricingConditions, PricingRecord, Base):
     __tablename__ = "pricing_adjustments"
     name = Column(String(100), nullable=False)
     tierId = Column("tier_id", UUID(as_uuid=True))
-    # Optional shared dish identity; the amount is always organization-owned.
-    menuItemId = Column("menu_item_id", UUID(as_uuid=True), ForeignKey("menu_items.id", ondelete="RESTRICT"))
+    # Optional dish (a menu-engine dish id: that service's database, so no
+    # foreign key); the amount is always organization-owned.
+    menuItemId = Column("menu_item_id", UUID(as_uuid=True))
     # Optional dish class: a surcharge for every dish of this class that a
     # tier's course slot doesn't cover. Exclusive with menu_item_id.
     priceWeight = Column("price_weight", String)
