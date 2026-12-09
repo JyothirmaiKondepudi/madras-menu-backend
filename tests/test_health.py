@@ -16,7 +16,7 @@ DB_HEALTH_URL = "http://testserver" + DB_HEALTH_PATH
 def _override_get_db_with_unreachable_database():
     # nothing listens on port 1, so connecting fails straight away with a
     # real OperationalError instead of waiting for a timeout
-    dead_engine = create_engine("postgresql://postgres:postgres@localhost:1/nowhere")
+    dead_engine = create_engine("postgresql+psycopg2://postgres:postgres@localhost:1/nowhere")
     DeadSession = sessionmaker(bind=dead_engine)
 
     def override_get_db():
