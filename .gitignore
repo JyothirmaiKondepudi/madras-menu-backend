@@ -15,3 +15,6 @@ hierarchy_report*.md
 
 # Generated invoice PDFs — reproducible from the DB via services/invoice_pdf.py
 storage/
+
+# macOS Finder metadata
+.DS_Store

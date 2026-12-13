@@ -1,18 +1,17 @@
 from sqlalchemy.orm import Session
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from services.invoices import (
     invoices_for_user_query,
     invoices_in_org_query,
     invoices_in_project_query,
     add_new_invoice,
     delete_invoice_by_invoice_id,
-    regenerate_pdf,
     respond_to_invoice,
     update_invoice_by_invoice_id,
 )
 from services.invoice_status import COUNTED_INVOICE_STATUSES, InvoiceStatusError
 from services.invoice_document import InvoiceDocumentError
-from services.invoice_pdf import invoice_pdf_path
+from services.invoice_pdf import render_invoice_pdf
 from services.billing_history import (
     EDITABLE_INVOICE_STATUSES,
     count_live_payments,
@@ -147,10 +146,6 @@ def _respond(invoice: Invoice, new_status: str, db: Session, current_user: User)
         db.rollback()
         raise HTTPException(status_code=409, detail=str(exc))
     db.commit()
-    try:
-        regenerate_pdf(invoice, db)
-    except Exception:
-        logger.exception(f"PDF generation failed for invoice ID: {invoice.invoiceId}")
     return invoice
 
 
@@ -181,12 +176,6 @@ def add_invoice(
     if created_invoice is None:
         raise HTTPException(status_code=409, detail=f"failure creating a new invoice")
     db.commit()
-    try:
-        regenerate_pdf(created_invoice, db)
-    except Exception:
-        logger.exception(
-            f"PDF generation failed for invoice ID: {created_invoice.invoiceId}"
-        )
     return created_invoice
 
 
@@ -247,10 +236,6 @@ def update_invoice(
     if updated_invoice is None:
         raise HTTPException(status_code=404, detail="invoice not found")
     db.commit()
-    try:
-        regenerate_pdf(updated_invoice, db)
-    except Exception:
-        logger.exception(f"PDF generation failed for invoice ID: {invoice.invoiceId}")
     return updated_invoice
 
 
@@ -334,21 +319,18 @@ def get_invoice_pdf(
         "not authorized to view this invoice",
     )
 
-    path = invoice_pdf_path(invoice_id)
-    if not path.exists():
-        # Shouldn't happen for any invoice created after this feature
-        # shipped — add_new_invoice always generates one — but an invoice
-        # created before it existed would have no file on disk.
-        try:
-            regenerate_pdf(invoice, db)
-        except Exception:
-            logger.exception(
-                f"PDF generation failed for invoice ID:{invoice.invoiceId}"
-            )
-            raise HTTPException(
-                status_code=503,
-                detail="The invoice PDF couldn't be generated. Please try again.",
-            )
-    return FileResponse(
-        path, media_type="application/pdf", filename=f"invoice-{invoice_id}.pdf"
+    # rendered on each download, never stored: container disks are
+    # temporary and not shared between instances
+    try:
+        content = render_invoice_pdf(invoice, db.get(User, invoice.invoiceAssignedTo))
+    except Exception:
+        logger.exception(f"PDF generation failed for invoice ID: {invoice.invoiceId}")
+        raise HTTPException(
+            status_code=503,
+            detail="The invoice PDF couldn't be generated. Please try again.",
+        )
+    return Response(
+        content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="invoice-{invoice_id}.pdf"'},
     )

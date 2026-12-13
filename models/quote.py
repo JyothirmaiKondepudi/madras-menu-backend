@@ -134,7 +134,7 @@ class QuoteDish(Base):
         "quote_id", UUID(as_uuid=True), ForeignKey("quotes.id", ondelete="CASCADE"), nullable=False, index=True,
     )
     menuItemId = Column(
-        "menu_item_id", UUID(as_uuid=True), ForeignKey("menu_items.id", ondelete="SET NULL"), index=True,
+        "menu_item_id", UUID(as_uuid=True), index=True,  # a dish in the menu engine (its own database): no foreign key
     )
     position = Column(Integer, nullable=False)
     course = Column(String(50), nullable=False)

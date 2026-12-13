@@ -9,9 +9,11 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-do-not-use-in-production")
 # bcrypt's minimum cost: about 1 ms per hash instead of about 0.2 s, which was
 # most of the suite's run time. Production keeps the default of 12.
 os.environ.setdefault("BCRYPT_ROUNDS", "4")
-# services/invoice_pdf.py writes real PDF files — use a throwaway temp dir
-import tempfile
-os.environ.setdefault("INVOICE_PDF_DIR", tempfile.mkdtemp(prefix="madras_test_invoices_"))
+# No events leave a test run: the stack's container sets these to the real
+# Pub/Sub emulator and engine. Tests that need them set their own
+# (tests/test_events_and_claims.py); events otherwise wait in the outbox.
+for _name in ("EVENTS_SECRET", "PUBSUB_PROJECT", "PUBSUB_TOPIC", "PUBSUB_EMULATOR_HOST", "ENGINE_EVENTS_URL"):
+    os.environ.pop(_name, None)
 
 import pytest
 from sqlalchemy import create_engine, text

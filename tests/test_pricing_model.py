@@ -1,3 +1,4 @@
+import uuid
 """Pricing models, their configuration, live stations and quotes.
 
 Input checks run without a database. Database checks insert through the ORM
@@ -208,13 +209,14 @@ def test_tier_courses(db, madras):
     _rejected(db, "pricing_tier_courses_dish_count_check", PricingTierCourse(orgId=org, pricingModelId=model.id, tierId=elegant.id, course="bread", dishCount=0))
 
 
-def test_adjustment_targets_a_dish_or_a_class(db, madras, test_menu_item):
+def test_adjustment_targets_a_dish_or_a_class(db, madras):
+    dish_id = uuid.uuid4()   # a menu-engine dish: another service's database, so any id
     _, model, elegant = madras
     db.add(PricingAdjustment(**_conditions(model), tierId=elegant.id, name="Premium dish", priceWeight="premium",
                              amount=Decimal("15"), chargeUnit="guest"))
     db.flush()
     _rejected(db, "pricing_adjustments_dish_or_class_check", PricingAdjustment(**_conditions(model), name="Both", priceWeight="premium",
-                                    menuItemId=test_menu_item["id"], amount=Decimal("1"), chargeUnit="guest"))
+                                    menuItemId=dish_id, amount=Decimal("1"), chargeUnit="guest"))
     _rejected(db, "pricing_adjustments_price_weight_check", PricingAdjustment(**_conditions(model), name="Bad class", priceWeight="gold",
                                     amount=Decimal("1"), chargeUnit="guest"))
 
@@ -278,7 +280,8 @@ def quote_setup(db, client, test_project, vendor_auth_headers, test_vendor_login
                 tierId=tier.id, guestCount=150, currency="USD"), model
 
 
-def test_quote_with_frozen_lines_and_dishes(db, quote_setup, test_menu_item):
+def test_quote_with_frozen_lines_and_dishes(db, quote_setup):
+    dish_id = uuid.uuid4()   # a menu-engine dish: another service's database, so any id
     values, _ = quote_setup
     quote = Quote(**values, subtotalAmount=Decimal("6000"), discountAmount=Decimal("300"),
                   totalAmount=Decimal("5700"), perGuestAmount=Decimal("38"))
@@ -289,7 +292,7 @@ def test_quote_with_frozen_lines_and_dishes(db, quote_setup, test_menu_item):
                   quantity=150, unitPrice=Decimal("40"), lineTotal=Decimal("6000")),
         QuoteLine(quoteId=quote.id, position=1, kind="discount", name="5% off", chargeUnit="event",
                   quantity=1, unitPrice=Decimal("-300"), lineTotal=Decimal("-300")),
-        QuoteDish(quoteId=quote.id, position=0, menuItemId=test_menu_item["id"], course="main",
+        QuoteDish(quoteId=quote.id, position=0, menuItemId=dish_id, course="main",
                   dishName="Test Dish", priceWeight="standard"),
     ])
     db.flush()

@@ -13,7 +13,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from database import Base  # noqa: E402
 import models  # noqa: E402, F401 — registers every ORM class on Base.metadata (Notification included)
-import embeddings.model  # noqa: E402, F401 — registers MenuItemEmbedding too
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

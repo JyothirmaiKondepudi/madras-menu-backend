@@ -3,7 +3,8 @@ root, and the internal API for the admin service is under /internal/v1. Actions 
 POST."""
 from main import API_PREFIX, app
 
-ROOT_PATHS = {"/", "/db/health"}
+# health checks, and the outbox flush that Cloud Scheduler calls on the service directly
+ROOT_PATHS = {"/", "/db/health", "/internal/outbox/flush"}
 INTERNAL_PREFIX = "/internal/v1/"
 
 
